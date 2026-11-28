@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: beauty-vibe-daily
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: OWNER_PASSCODE
+        sync: false

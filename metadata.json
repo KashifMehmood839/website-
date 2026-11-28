@@ -1,0 +1,6 @@
+{
+  "name": "Beauty Vibe Daily",
+  "description": "Premium multi-category beauty, cosmetics, skincare, fragrance, accessories, and lifestyle storefront.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
