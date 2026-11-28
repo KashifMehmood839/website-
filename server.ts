@@ -9,7 +9,7 @@ import {
   EXPRESS_SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
   STANDARD_SHIPPING_FEE,
-} from './src/data/catalogPricing.ts';
+} from './src/data/catalogPricing.js';
 
 dotenv.config();
 
@@ -128,11 +128,24 @@ const DEFAULT_SETTINGS: StoreSettings = {
   instagramHandle: '@beau.tyvibedaily',
 };
 
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = IS_VERCEL
+  ? path.resolve('/tmp', 'beauty-vibe-data')
+  : path.resolve(process.cwd(), 'data');
 const LEDGER_FILE = path.resolve(DATA_DIR, 'ledger.json');
 const SESSION_SECRET =
-  process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+  process.env.SESSION_SECRET ||
+  (IS_VERCEL
+    ? crypto
+        .createHmac('sha256', 'beauty-vibe-vercel-session')
+        .update(
+          process.env.OWNER_PASSCODE ||
+            process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+            'bvd-serverless-fallback'
+        )
+        .digest('hex')
+    : crypto.randomBytes(32).toString('hex'));
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -329,7 +342,7 @@ function resolveCatalogItem(
   return null;
 }
 
-async function startServer() {
+export async function createApiApp() {
   await ensureStore();
 
   const app = express();
@@ -1173,24 +1186,34 @@ async function startServer() {
     res.send(lines.join('\n'));
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
-    });
+  if (!IS_VERCEL) {
+    if (process.env.NODE_ENV !== 'production') {
+      const vitePkg = 'vite';
+      const { createServer: createViteServer } = await import(vitePkg);
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distDir = path.resolve(process.cwd(), 'dist');
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.resolve(distDir, 'index.html'));
+      });
+    }
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApiApp();
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Beauty Vibe Daily server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer();
+if (!IS_VERCEL) {
+  startServer();
+}
